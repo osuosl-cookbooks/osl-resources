@@ -2,6 +2,10 @@
 
 This file is used to list changes made in each version of the osl-resources cookbook.
 
+2.27.1 (2026-12-02)
+-------------------
+- osl_ifconfig: drop a runtime-only controller from saved profiles
+
 2.27.0 (2026-11-26)
 -------------------
 - Add osl_cinc_client_updater for Linux hosts
