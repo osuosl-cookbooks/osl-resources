@@ -491,4 +491,94 @@ RSpec.describe OSLResources::Cookbook::Helpers do
       end
     end
   end
+
+  describe '#osl_vault_item' do
+    let(:keys_missing) { ::ChefVault::Exceptions::SecretDecryption.new('not encrypted with your public key') }
+    let(:not_found) { ::ChefVault::Exceptions::ItemNotFound.new('osl_dns/acme_tsig_vault not found') }
+    let(:vault_item) { double('ChefVault::Item') }
+
+    context 'with a vault item' do
+      before do
+        allow(::ChefVault::Item).to receive(:vault?).with('osl_dns', 'acme_tsig_vault').and_return(true)
+        allow(::ChefVault::Item).to receive(:load).with('osl_dns', 'acme_tsig_vault').and_return(vault_item)
+      end
+
+      it 'loads and returns the vault item' do
+        expect(subject.osl_vault_item('osl_dns', 'acme_tsig_vault')).to eq vault_item
+      end
+
+      it 'does not read the plain data bag item' do
+        expect(subject).to_not receive(:data_bag_item)
+        subject.osl_vault_item('osl_dns', 'acme_tsig_vault', vault: true)
+      end
+
+      it 'raises when this node cannot decrypt it' do
+        allow(::ChefVault::Item).to receive(:load).and_raise(keys_missing)
+        expect { subject.osl_vault_item('osl_dns', 'acme_tsig_vault') }
+          .to raise_error(::ChefVault::Exceptions::SecretDecryption)
+      end
+
+      it 'still raises when this node cannot decrypt it and the item is optional' do
+        allow(::ChefVault::Item).to receive(:load).and_raise(keys_missing)
+        expect { subject.osl_vault_item('osl_dns', 'acme_tsig_vault', optional: true) }
+          .to raise_error(::ChefVault::Exceptions::SecretDecryption)
+      end
+    end
+
+    context 'with a shared-secret encrypted item' do
+      let(:secret) { 'fleet-secret' }
+      let(:item) do
+        Chef::EncryptedDataBagItem.new(
+          Chef::EncryptedDataBagItem.encrypt_data_bag_item({ 'id' => 'osuosl', 'password' => 'pw' }, secret), secret
+        )
+      end
+
+      before do
+        allow(::ChefVault::Item).to receive(:vault?).with('nginx', 'osuosl').and_return(false)
+        allow(subject).to receive(:data_bag_item).with('nginx', 'osuosl').and_return(item)
+      end
+
+      it 'falls back to data_bag_item' do
+        expect(::ChefVault::Item).to_not receive(:load)
+        expect(subject.osl_vault_item('nginx', 'osuosl')['password']).to eq 'pw'
+      end
+
+      it 'refuses the fallback with vault: true' do
+        expect { subject.osl_vault_item('nginx', 'osuosl', vault: true) }
+          .to raise_error(RuntimeError, %r{nginx/osuosl is not a chef-vault item})
+      end
+    end
+
+    context 'with a plain item' do
+      before do
+        allow(::ChefVault::Item).to receive(:vault?).with('nginx', 'dhparam').and_return(false)
+        allow(subject).to receive(:data_bag_item).with('nginx', 'dhparam').and_return('id' => 'dhparam')
+      end
+
+      it 'falls back to data_bag_item' do
+        expect(subject.osl_vault_item('nginx', 'dhparam')).to eq('id' => 'dhparam')
+      end
+
+      it 'refuses the fallback with vault: true' do
+        expect { subject.osl_vault_item('nginx', 'dhparam', vault: true) }.to raise_error(RuntimeError, /not a chef-vault item/)
+      end
+    end
+
+    context 'with a missing item' do
+      before { allow(::ChefVault::Item).to receive(:vault?).and_raise(not_found) }
+
+      it 'raises by default' do
+        expect { subject.osl_vault_item('osl_dns', 'acme_tsig_vault') }
+          .to raise_error(::ChefVault::Exceptions::ItemNotFound)
+      end
+
+      it 'returns nil when optional' do
+        expect(subject.osl_vault_item('osl_dns', 'acme_tsig_vault', optional: true)).to be_nil
+      end
+
+      it 'returns nil when optional and a vault is required' do
+        expect(subject.osl_vault_item('osl_dns', 'acme_tsig_vault', optional: true, vault: true)).to be_nil
+      end
+    end
+  end
 end

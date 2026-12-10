@@ -287,6 +287,20 @@ suites:
       - almalinux-8
       - almalinux-9
       - almalinux-10
+  - name: osl_vault_item
+    run_list:
+      - recipe[osl-resources-test::osl_vault_item]
+    includes:
+      - almalinux-8
+      - almalinux-9
+      - almalinux-10
+      - debian-12
+      - debian-13
+    provisioner:
+      data_bags_path: test/integration/data_bags
+      client_rb:
+        node_name: osl-vault-test
+        client_key: /etc/chef/osl-vault-test.pem
   - name: osl_virtualbox
     # TODO(ramereth): This isn't actually working with openstack but it's a
     # start. Just rerun kitchen to continue this suite.
