@@ -5,6 +5,7 @@ module OSLResources
       require 'json'
       require 'iniparse'
       require 'securerandom'
+      require 'chef-vault'
 
       def osl_systemd_unit_enabled?(unit)
         require 'mixlib/shellout'
@@ -244,6 +245,19 @@ module OSLResources
       def osl_anubis_key(path)
         existing = ::File.read(path).strip if ::File.exist?(path)
         existing.to_s.empty? ? SecureRandom.hex(32) : existing
+      end
+
+      # Reads a chef-vault item, or a plain or shared-secret data bag item when
+      # it is not a vault. vault: true refuses that fallback; optional: true
+      # returns nil for a missing item. A vault this node cannot decrypt raises.
+      def osl_vault_item(bag, id, optional: false, vault: false)
+        return ::ChefVault::Item.load(bag, id) if ::ChefVault::Item.vault?(bag, id)
+        raise "#{bag}/#{id} is not a chef-vault item (its #{id}_keys item is missing or it is not encrypted)" if vault
+
+        data_bag_item(bag, id)
+      rescue ::ChefVault::Exceptions::ItemNotFound
+        raise unless optional
+        nil
       end
 
       private

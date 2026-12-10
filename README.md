@@ -36,6 +36,7 @@ The following platforms and versions are tested and supported using [test-kitche
 - [osl_sysfs_param](documentation/osl_sysfs_param.md)
 - [osl_systemd_unit_drop_in](documentation/osl_systemd_unit_drop_in.md)
 - [osl_test_netns](documentation/osl_test_netns.md)
+- [osl_vault_item](documentation/osl_vault_item.md) (helper)
 
 ## Kitchen Dokken
 
